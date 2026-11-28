@@ -155,6 +155,8 @@ body.touch #touch.on{display:block}
 #tPause{top:128px;font-style:normal;font-size:13px}#tCam{top:178px}
 body.touch #keys,body.touch .ctrl,body.touch .pHint{display:none}
 .touchOnly{display:none}body.touch .touchOnly{display:block}
+#pFs{display:none}body.touch #pFs.fsOk{display:block}
+.pToggles{flex-wrap:wrap}.pToggles .tog{min-width:28%}
 body.tilt #tL,body.tilt #tR{display:none}
 #rotate{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at center,#161a2c,#07080d);text-align:center;padding:30px}
 #rotate.on{display:flex}
@@ -316,7 +318,7 @@ body.tilt #tL,body.tilt #tR{display:none}
     <button class="btn ghost" id="pCar">CHANGE CAR</button>
     <button class="btn ghost" id="pTrack">CHANGE TRACK</button>
   </div>
-  <div class="pToggles"><button class="tog" id="pMirror"></button><button class="tog" id="pSound"></button><button class="tog" id="pGfx"></button><button class="tog touchOnly" id="pTilt"></button></div>
+  <div class="pToggles"><button class="tog" id="pMirror"></button><button class="tog" id="pSound"></button><button class="tog" id="pGfx"></button><button class="tog touchOnly" id="pTilt"></button><button class="tog" id="pFs"></button></div>
   <div class="pHint">Press ESC to resume</div>
 </div></div>
 <div id="results" class="overlay hidden"><div class="card">
@@ -1322,10 +1324,14 @@ applyTilt();
 let portraitOK=false;
 const isPortrait=()=>innerHeight>innerWidth;
 $('rotSkip').addEventListener('click',()=>{ portraitOK=true; $('rotate').classList.remove('on'); });
-function goLandscape(){ if(!TOUCH_UI) return; const el=document.documentElement;
-  const lock=()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} };
-  if(!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({navigationUI:'hide'}).then(lock).catch(()=>{}); else lock();
-  if(tiltOn) askTilt(); }
+const lockLandscape=()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} };
+function goLandscape(){ if(!TOUCH_UI) return; if(document.fullscreenElement) lockLandscape(); if(tiltOn) askTilt(); }
+// full screen is opt-in (pause menu) so the browser's "swipe to exit" notice only appears when the player asks for it
+const FS_OK=!!document.documentElement.requestFullscreen;
+if(FS_OK) $('pFs').classList.add('fsOk');
+function updateFs(){ $('pFs').textContent='FULL SCREEN: '+(document.fullscreenElement?'ON':'OFF'); $('pFs').classList.toggle('on',!!document.fullscreenElement); }
+$('pFs').addEventListener('click',()=>{ if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else document.documentElement.requestFullscreen({navigationUI:'hide'}).then(lockLandscape).catch(()=>{}); });
+document.addEventListener('fullscreenchange',updateFs); updateFs();
 function rotateBlocking(){ const racing=state==='race'||state==='countdown'||(state==='finished'&&!resultsShown);
   const on=TOUCH_UI && racing && !portraitOK && isPortrait(); $('rotate').classList.toggle('on',on); return on; }
 function updateTouchUI(){ if(!TOUCH_UI) return; const show=!paused && (state==='race'||state==='countdown'||(state==='finished'&&!resultsShown));
