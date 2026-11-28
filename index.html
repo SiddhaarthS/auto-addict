@@ -148,12 +148,22 @@ body.touch #touch.on{display:block}
 .tb.on{background:rgba(255,122,26,.5);border-color:#ff7a1a;transform:scale(.94)}
 #tNit{border-color:rgba(124,243,255,.55);color:#9ff4ff}#tNit.on{background:rgba(57,194,255,.45);border-color:#7cf3ff}
 #tL{left:calc(var(--te) + env(safe-area-inset-left));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
-#tR{left:calc(var(--te) + var(--tb) + var(--tg) + env(safe-area-inset-left));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
-#tBrk{right:calc(var(--te) + env(safe-area-inset-right));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
+#tBrk{left:calc(var(--te) + var(--tb) + var(--tg) + env(safe-area-inset-left));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
+#tR{right:calc(var(--te) + env(safe-area-inset-right));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
 #tNit{right:calc(var(--te) + var(--tb) + var(--tg) + env(safe-area-inset-right));bottom:calc(var(--te) + env(safe-area-inset-bottom))}
 .tb.sm{width:42px;height:42px;font-size:10px;letter-spacing:1px;right:calc(10px + env(safe-area-inset-right))}
 #tPause{top:128px;font-style:normal;font-size:13px}#tCam{top:178px}
 body.touch #keys,body.touch .ctrl,body.touch .pHint{display:none}
+.touchOnly{display:none}body.touch .touchOnly{display:block}
+body.tilt #tL,body.tilt #tR{display:none}
+#rotate{position:fixed;inset:0;z-index:30;display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;background:radial-gradient(ellipse at center,#161a2c,#07080d);text-align:center;padding:30px}
+#rotate.on{display:flex}
+#rotate .ph{width:64px;height:110px;border:4px solid #fff;border-radius:14px;position:relative;animation:rot 2.4s cubic-bezier(.6,0,.3,1) infinite}
+#rotate .ph:after{content:'';position:absolute;left:50%;bottom:7px;width:16px;height:4px;margin-left:-8px;border-radius:2px;background:#fff}
+@keyframes rot{0%,20%{transform:rotate(0)}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(0)}}
+#rotate b{font:italic 900 24px "Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:.5px}
+#rotate span{font-size:13px;color:rgba(255,255,255,.6)}
+#rotate button{pointer-events:all;margin-top:6px;background:none;border:0;color:rgba(255,255,255,.55);font:700 11px "Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:2px;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
 /* ---------- compact screens (phones, small windows) ---------- */
 @media (max-width:900px),(max-height:560px){
   #lapBox{top:10px;left:10px;padding:8px 10px;min-width:0;width:118px}
@@ -296,6 +306,7 @@ body.touch #keys,body.touch .ctrl,body.touch .pHint{display:none}
   </div>
 </div>
 <div id="mirror" class="hidden"></div>
+<div id="rotate"><div class="ph"></div><b>Turn your phone sideways</b><span>Races play in landscape.</span><button id="rotSkip">PLAY IN PORTRAIT</button></div>
 <div id="touch"><button class="tb" id="tL" aria-label="Steer left">◀</button><button class="tb" id="tR" aria-label="Steer right">▶</button><button class="tb" id="tNit">NITRO</button><button class="tb" id="tBrk">BRAKE</button><button class="tb sm" id="tPause" aria-label="Pause">II</button><button class="tb sm" id="tCam" aria-label="Change camera">CAM</button></div>
 <div id="pause" class="overlay hidden"><div class="card pauseCard">
   <div class="lbl">OPTIONS</div><div class="pTitle" id="pTitle">PAUSED</div>
@@ -305,7 +316,7 @@ body.touch #keys,body.touch .ctrl,body.touch .pHint{display:none}
     <button class="btn ghost" id="pCar">CHANGE CAR</button>
     <button class="btn ghost" id="pTrack">CHANGE TRACK</button>
   </div>
-  <div class="pToggles"><button class="tog" id="pMirror"></button><button class="tog" id="pSound"></button><button class="tog" id="pGfx"></button></div>
+  <div class="pToggles"><button class="tog" id="pMirror"></button><button class="tog" id="pSound"></button><button class="tog" id="pGfx"></button><button class="tog touchOnly" id="pTilt"></button></div>
   <div class="pHint">Press ESC to resume</div>
 </div></div>
 <div id="results" class="overlay hidden"><div class="card">
@@ -1296,18 +1307,39 @@ for(const [id,k] of [['tL','l'],['tR','r'],['tBrk','brk'],['tNit','nit']]){ cons
   el.addEventListener('pointerdown',on); for(const ev of ['pointerup','pointercancel','lostpointercapture']) el.addEventListener(ev,off); el.addEventListener('contextmenu',e=>e.preventDefault()); }
 $('tPause').addEventListener('click',()=>{ if(state==='race'||state==='countdown'||(state==='finished'&&!resultsShown)) togglePause(); });
 $('tCam').addEventListener('click',()=>{ camMode=(camMode+1)%3; });
+// tilt steering
+let tiltOn=TOUCH_UI && localStorage.getItem('cr_tilt')==='1', tiltRaw=0, tiltZero=null, tiltLive=false;
+function tiltAngle(e){ const a=(screen.orientation&&screen.orientation.angle!=null)?screen.orientation.angle:(window.orientation||0);
+  return a===90?e.beta : (a===270||a===-90)?-e.beta : a===180?-e.gamma : e.gamma; }
+addEventListener('deviceorientation',e=>{ if(e.beta==null) return; tiltLive=true; tiltRaw=tiltAngle(e); });
+function tiltSteer(){ if(!tiltOn||!tiltLive) return 0; if(tiltZero===null) tiltZero=tiltRaw; let d=tiltRaw-tiltZero; if(d>180) d-=360; if(d<-180) d+=360;
+  const dz=2.5; if(Math.abs(d)<dz) return 0; return clamp((d-Math.sign(d)*dz)/22,-1,1); }
+async function askTilt(){ try{ if(typeof DeviceOrientationEvent!=='undefined' && DeviceOrientationEvent.requestPermission){ return (await DeviceOrientationEvent.requestPermission())==='granted'; } return true; }catch(_){ return false; } }
+function applyTilt(){ document.body.classList.toggle('tilt',tiltOn); if(typeof updatePauseUI==='function' && $('pTilt')) $('pTilt').textContent='TILT: '+(tiltOn?'ON':'OFF'), $('pTilt').classList.toggle('on',tiltOn); }
+$('pTilt').addEventListener('click',async()=>{ if(!tiltOn){ const ok=await askTilt(); if(!ok){ toast('Motion access was blocked'); return; } } tiltOn=!tiltOn; tiltZero=null; localStorage.setItem('cr_tilt',tiltOn?'1':'0'); applyTilt(); toast(tiltOn?'Tilt steering on · hold the phone level to centre':'Tilt steering off'); });
+applyTilt();
+// landscape: lock where the browser allows it (Android, full-screen); elsewhere show a rotate card during races
+let portraitOK=false;
+const isPortrait=()=>innerHeight>innerWidth;
+$('rotSkip').addEventListener('click',()=>{ portraitOK=true; $('rotate').classList.remove('on'); });
+function goLandscape(){ if(!TOUCH_UI) return; const el=document.documentElement;
+  const lock=()=>{ try{ screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape').catch(()=>{}); }catch(_){} };
+  if(!document.fullscreenElement && el.requestFullscreen) el.requestFullscreen({navigationUI:'hide'}).then(lock).catch(()=>{}); else lock();
+  if(tiltOn) askTilt(); }
+function rotateBlocking(){ const racing=state==='race'||state==='countdown'||(state==='finished'&&!resultsShown);
+  const on=TOUCH_UI && racing && !portraitOK && isPortrait(); $('rotate').classList.toggle('on',on); return on; }
 function updateTouchUI(){ if(!TOUCH_UI) return; const show=!paused && (state==='race'||state==='countdown'||(state==='finished'&&!resultsShown));
   if(show!==updateTouchUI.v){ updateTouchUI.v=show; $('touch').classList.toggle('on',show); if(!show) for(const k in TC){ TC[k]=0; } for(const b of $('touch').children) if(!show) b.classList.remove('on'); } }
 let paused=false, mirrorOn=localStorage.getItem('cr_mirror')!=='0';
 function toggleSound(){ muted=!muted; if(audio) audio.master.gain.value=muted?0:0.5; toast(muted?'Sound off':'Sound on'); updatePauseUI(); }
 function toggleMirror(){ mirrorOn=!mirrorOn; localStorage.setItem('cr_mirror',mirrorOn?'1':'0'); toast(mirrorOn?'Rear-view mirror on':'Rear-view mirror off'); updatePauseUI(); }
-function updatePauseUI(){ $('pGfx').textContent='GRAPHICS: '+GFX().name; $('pGfx').classList.toggle('on',gfxKey!=='low'); $('pMirror').textContent='MIRROR: '+(mirrorOn?'ON':'OFF'); $('pMirror').classList.toggle('on',mirrorOn); $('pSound').textContent='SOUND: '+(muted?'OFF':'ON'); $('pSound').classList.toggle('on',!muted); }
+function updatePauseUI(){ applyTilt(); $('pGfx').textContent='GRAPHICS: '+GFX().name; $('pGfx').classList.toggle('on',gfxKey!=='low'); $('pMirror').textContent='MIRROR: '+(mirrorOn?'ON':'OFF'); $('pMirror').classList.toggle('on',mirrorOn); $('pSound').textContent='SOUND: '+(muted?'OFF':'ON'); $('pSound').classList.toggle('on',!muted); }
 function setPaused(v){ if(paused===v) return; paused=v; $('pause').classList.toggle('hidden',!v); if(v){ for(const k in K) K[k]=false; updatePauseUI();
   if(audio){ const t=audio.ac.currentTime; for(const g of [audio.eg,audio.sg,audio.wg]) g.gain.setTargetAtTime(0,t,0.03); nitroAudio(false); } } }
 function togglePause(){ sfxBlip(paused?900:620,0.07,0.06); setPaused(!paused); }
 function readControls(){
   const c0={ thr:(K.KeyW||K.ArrowUp)?1:0, brk:(K.KeyS||K.ArrowDown)?1:0, steer:((K.KeyD||K.ArrowRight)?1:0)-((K.KeyA||K.ArrowLeft)?1:0), hb:!!K.Space, nitro:!!(K.ShiftLeft||K.ShiftRight) }, c=c0;
-  if(TOUCH_UI){ c.steer=clamp(c.steer+TC.r-TC.l,-1,1); if(TC.brk) c.brk=1; if(TC.nit) c.nitro=true; if(!c.brk) c.thr=1; }
+  if(TOUCH_UI){ c.steer=clamp(c.steer+TC.r-TC.l+tiltSteer(),-1,1); if(TC.brk) c.brk=1; if(TC.nit) c.nitro=true; if(!c.brk) c.thr=1; }
   const gp=navigator.getGamepads?navigator.getGamepads()[0]:null;
   if(gp){ const ax=gp.axes[0]||0; if(Math.abs(ax)>0.12) c.steer=ax; if(gp.buttons[7]?.value>0.05) c.thr=gp.buttons[7].value; if(gp.buttons[6]?.value>0.1) c.brk=1; if(gp.buttons[0]?.pressed) c.nitro=true; if(gp.buttons[2]?.pressed) c.hb=true; }
   return c;
@@ -1658,7 +1690,7 @@ function updateCamera(dt){
 }
 
 // ================= RACE FLOW =================
-function startRace(restart=false){
+function startRace(restart=false){ tiltZero=null;
   setPaused(false);
   if(state==='garage'||state==='tracksel') sfxConfirm(); else sfxBlip(700,0.08,0.06); musicStop(1.4);
   initAudio(); if(audio && audio.ac.state==='suspended') audio.ac.resume();
@@ -1755,9 +1787,9 @@ function trackToMenu(){ sfxBlip(520,0.1,0.07); state='menu'; $('tracksel').class
 function cleanName(v){ return (v||'').replace(/[<>&"'`]/g,'').replace(/\s+/g,' ').trim().slice(0,16); }
 function applyName(){ const v=cleanName($('nameIn').value); player.name=v||'YOU'; localStorage.setItem('cr_name',v); }
 $('nameIn').value=cleanName(localStorage.getItem('cr_name')); applyName();
-$('startBtn').onclick=()=>{ if(TOUCH_UI && !document.fullscreenElement && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen({navigationUI:'hide'}).catch(()=>{}); menuToTracks(); }; $('againBtn').onclick=()=>startRace(true);
+$('startBtn').onclick=()=>{ goLandscape(); menuToTracks(); }; $('againBtn').onclick=()=>startRace(true);
 $('gPrev').onclick=()=>setPlayerCar(carIdx-1); $('gNext').onclick=()=>setPlayerCar(carIdx+1);
-$('gBack').onclick=()=>garageToTracks(); $('gRace').onclick=()=>startRace();
+$('gBack').onclick=()=>garageToTracks(); $('gRace').onclick=()=>{ goLandscape(); startRace(); };
 function buildTrackCards(){
   $('tCards').innerHTML=TRACKS.map((t,i)=>`<div class="tCard" data-i="${i}"><canvas width="${176*DPR}" height="${110*DPR}"></canvas><b>${t.name}</b><span>${t.time} · ${(t.curve.getLength()/1000).toFixed(2)} KM</span><div class="skill">${skillHTML(t.skill)}</div></div>`).join('');
   [...$('tCards').children].forEach((el,i)=>{ const cv=el.querySelector('canvas'), g=cv.getContext('2d'); g.scale(DPR,DPR);
@@ -1849,7 +1881,7 @@ function frame(now){
   requestAnimationFrame(frame);
   now=performance.now(); if(now-last < 1000/GFX().fps - 1.5) return;   // frame cap (ProMotion screens would otherwise render at 120 Hz)
   const dt=clamp((now-last)/1000,0,0.05); last=now; frames++;
-  const t0=performance.now(); step(dt); const t1=performance.now(); composer.render(); renderMirror(); updateTouchUI(); const t2=performance.now();
+  const t0=performance.now(); if(!rotateBlocking()) step(dt); const t1=performance.now(); composer.render(); renderMirror(); updateTouchUI(); const t2=performance.now();
   if(PERF.on){ PERF.n++; PERF.calls+=renderer.info.render.calls; PERF.tris+=renderer.info.render.triangles; PERF.js+=t1-t0; PERF.gpuish+=t2-t1; renderer.info.reset();
     if(PERF.n===40){ console.log('[perf]',state,'track',curTrack,'pr',renderer.getPixelRatio(),'calls/frame',(PERF.calls/PERF.n)|0,'tris/frame',((PERF.tris/PERF.n)/1000|0)+'k','js ms',(PERF.js/PERF.n).toFixed(2),'submit ms',(PERF.gpuish/PERF.n).toFixed(2)); PERF.n=PERF.calls=PERF.tris=PERF.js=PERF.gpuish=0; } }
 }
