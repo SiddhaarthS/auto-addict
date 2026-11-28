@@ -36,6 +36,6 @@ Open `index.html` in a modern browser (Chrome, Edge, Safari, Firefox). An intern
 | R | Restart race |
 | M | Mute |
 
-**On phones and tablets** the game switches to touch controls: throttle is automatic, ◀ ▶ steer, BRAKE slows down (hold it to reverse), NITRO boosts, and II pauses. Works in portrait and landscape; landscape gives the best view.
+**On phones and tablets** the game switches to touch controls: throttle is automatic, ◀ and ▶ sit on the left and right edges, BRAKE (hold to reverse) and NITRO sit just inside them, and II pauses. Turn on TILT in the pause menu to steer by tilting the phone. Races play in landscape.
 
 A gamepad also works (left stick, triggers, A for nitro, X for handbrake).
