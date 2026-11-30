@@ -237,6 +237,28 @@ body.tilt #tL,body.tilt #tR{display:none}
   .tCards{flex-wrap:wrap;width:316px;margin-left:auto;margin-right:auto}
   .gStats{grid-template-columns:1fr}
 }
+
+/* ---------- touch HUD: one compact cluster, nothing else ---------- */
+#mHud{display:none}
+body.touch #lapBox,body.touch #posBox,body.touch #standings,body.touch #minimapWrap,body.touch #speedoWrap{display:none!important}
+body.touch #mHud{display:block;top:calc(8px + env(safe-area-inset-top));left:calc(10px + env(safe-area-inset-left));padding:6px 10px 8px;border-radius:12px;background:rgba(12,14,24,.5)}
+.mLine{display:flex;gap:10px;align-items:baseline;font:italic 800 10px "Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:1.5px;color:rgba(255,255,255,.55);white-space:nowrap}
+.mLine b{color:#fff;font-size:16px;letter-spacing:0;font-variant-numeric:tabular-nums}
+#mTime{color:#ffd166;font-size:14px;letter-spacing:0;font-variant-numeric:tabular-nums}
+#mDmg{left:auto;padding:0 8px 0 0;justify-content:flex-end}
+.mBar{position:relative;width:100%;min-width:200px;height:13px;margin-top:5px;border-radius:7px;background:rgba(0,0,0,.45);overflow:hidden;border:1px solid rgba(255,255,255,.14)}
+.mBar i{position:absolute;left:0;top:0;bottom:0;width:0;background:linear-gradient(90deg,#38d7ff,#ffb020 60%,#ff3b3b);background-size:200px 100%}
+.mBar.nit i{width:100%;background:linear-gradient(90deg,#1e6fff,#7cf3ff);box-shadow:0 0 10px #39c2ff;transition:filter .3s}
+.mBar.nit.lock i{filter:grayscale(.85) brightness(.6);box-shadow:none}
+.mBar em{position:absolute;inset:0;display:flex;align-items:center;padding-left:8px;font:italic 900 9px "Avenir Next","Segoe UI",system-ui,sans-serif;letter-spacing:1.5px;color:#fff;text-shadow:0 1px 2px #000;font-variant-numeric:tabular-nums}
+body.touch #tPause{top:calc(8px + env(safe-area-inset-top));right:calc(10px + env(safe-area-inset-right))}
+body.touch #tCam{top:calc(8px + env(safe-area-inset-top));right:calc(60px + env(safe-area-inset-right))}
+body.touch #mirror{top:8px;width:200px;height:50px;border-width:3px;border-radius:9px}
+body.touch #lights{top:66px;gap:6px;padding:6px 8px}body.touch #lights i{width:16px;height:16px}
+body.touch #toast{top:96px}
+body.touch #bannerText{font-size:40px}
+@media (max-width:720px) and (min-aspect-ratio:1/1){ body.touch #mirror{width:150px;height:40px} }
+@media (max-aspect-ratio:3/4){ body.touch #mirror{top:84px} body.touch #lights{top:144px} body.touch #toast{top:176px} }
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -255,6 +277,8 @@ body.tilt #tL,body.tilt #tR{display:none}
   </div>
   <div id="posBox" class="panel"><div class="lbl">POS</div><div class="big" id="posNum">4<span>/4</span></div></div>
   <div id="standings" class="panel"></div>
+  <div id="mHud" class="panel"><div class="mLine"><span>LAP <b id="mLap">1/3</b></span><span>POS <b id="mPos">4/4</b></span><span id="mTime">0:00.000</span></div>
+    <div class="mBar spd"><i id="mSpdFill"></i><em id="mSpd">0 KM/H · N</em><em id="mDmg"></em></div><div class="mBar nit" id="mNit"><i id="mNitFill"></i><em id="mNitLbl">NITRO</em></div></div>
   <div id="minimapWrap" class="panel"><canvas id="minimap"></canvas></div>
   <div id="speedoWrap"><canvas id="speedo"></canvas><div id="nitroBar"><div id="nitroFill"></div><span id="nitroLbl">NITRO · SHIFT</span></div></div>
   <div id="lights"><i></i><i></i><i></i><i></i><i></i></div>
@@ -1647,9 +1671,15 @@ function updateHUD(){
   $('lastLap').textContent=fmt(lastLap); $('bestLap').textContent=fmt(bestLap);
   $('nitroFill').style.width=(cheat?100:p.nitro*100)+'%'; $('nitroBar').classList.toggle('lock',!!p.nLock&&!cheat); $('nitroLbl').textContent=(p.nLock&&!cheat)?'RECHARGING':(p.nActive?'NITRO ON':(TOUCH_UI?'NITRO':'NITRO · SHIFT'));
   { const d=p.car.damage; $('dmgTxt').textContent=Math.round(d*100)+'%'; $('dmgTxt').style.color=d>0.6?'#ff5a4a':d>0.3?'#ffb020':'#fff'; $('dmgFill').style.width=(d*100)+'%'; $('dmgFill').style.background=d>0.6?'#ff3b30':d>0.3?'#ffb020':'#5dff8a'; }
-  const kmh=p.spd*3.6; const gi=gearInfo(p.vf||0); hudTick^=1; if(hudTick){ drawSpeedo(kmh, (p.vf||0)<-0.5?'R':(p.spd<0.5?'N':gi.g), gi.rpm); drawMinimap(); }
+  const kmh=p.spd*3.6; const gi=gearInfo(p.vf||0);
+  if(TOUCH_UI){ const gr=(p.vf||0)<-0.5?'R':(p.spd<0.5?'N':gi.g), d=p.car.damage;
+    $('mLap').textContent=lap+'/'+LAPS; $('mTime').textContent=$('lapTime').textContent;
+    $('mSpd').textContent=Math.round(kmh)+' KM/H · '+gr; $('mSpdFill').style.width=clamp(kmh/360,0,1)*100+'%';
+    $('mNitFill').style.width=(cheat?100:p.nitro*100)+'%'; $('mNit').classList.toggle('lock',!!p.nLock&&!cheat); $('mNitLbl').textContent=$('nitroLbl').textContent;
+    $('mDmg').textContent=d>0.02?'DMG '+Math.round(d*100)+'%':''; $('mDmg').style.color=d>0.6?'#ff5a4a':d>0.3?'#ffb020':'rgba(255,255,255,.7)'; }
+  hudTick^=1; if(hudTick && !TOUCH_UI){ drawSpeedo(kmh, (p.vf||0)<-0.5?'R':(p.spd<0.5?'N':gi.g), gi.rpm); drawMinimap(); }
   standT-=1; if(standT>0) return; standT=6;
-  const st=standings(); const pos=st.indexOf(player)+1; $('posNum').innerHTML=`${pos}<span>/4</span>`;
+  const st=standings(); const pos=st.indexOf(player)+1; $('posNum').innerHTML=`${pos}<span>/4</span>`; if(TOUCH_UI) $('mPos').textContent=pos+'/4';
   const lead=st[0];
   $('standings').innerHTML='<div class="lbl" style="padding:0 8px 4px">STANDINGS</div>'+st.map((e,k)=>{
     let gap= k===0?'LEADER': e.finished? '+'+(e.finishT-lead.finishT).toFixed(1)+'s' : '+'+((lead.prog-e.prog)/Math.max(25,e.isPlayer?e.spd:e.spd)).toFixed(1)+'s';
